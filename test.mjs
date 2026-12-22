@@ -32,7 +32,12 @@ test('origin restriction',async()=>assert.equal((await post('ping',{},1,{Origin:
 import vm from 'node:vm'
 test('page logic with simulated DOM and real local HTTP',async()=>{
  const page=await (await fetch(new URL('/',url))).text()
- const element=()=>({dataset:{},children:[],append(...items){this.children.push(...items)},
+ const element=()=>({dataset:{},children:[],append(...items){
+   for(const item of items){
+     this.children.push(item)
+     item.remove=()=>{this.children=this.children.filter(child=>child!==item)}
+   }
+ },
    setAttribute(k,v){this[k]=v},replaceChildren(...items){this.children=items},add(){}})
  const nodes={device:element(),alerts:element(),results:element(),headline:element(),status:element(),chat:element()}
  const document={body:element(),createElement:element,getElementById:id=>nodes[id],querySelector:element}
@@ -47,6 +52,12 @@ test('page logic with simulated DOM and real local HTTP',async()=>{
  assert.equal(nodes.results.children[0].children[3].textContent,'Healthy')
  if(process.env.TENSORPASS_SITE_KEY){
    nodes.chat.children[0].onclick()
+   const button=nodes.chat.children[0]
+   document.body.children[1].onerror()
+   assert.equal(document.body.children.length,0)
+   assert.equal(button.disabled,false)
+   button.onclick()
+   assert.equal(document.body.children.length,2)
    assert.equal(document.body.children[0].mcp,'/api/mcp')
    assert.equal(document.body.children[1].dataset.siteKey,process.env.TENSORPASS_SITE_KEY)
  }else assert.equal(document.body.children.length,0)
