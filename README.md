@@ -13,5 +13,24 @@ With an approved AI Wallet setup and a public TensorPass site key, set TENSORPAS
 
 Ask “Which laptop has two alerts? Cite its snapshot ID and both percentages.” Compare the answer against S01 above. See [TensorPass setup](https://github.com/tensorpass/aiconnect#the-site-key).
 
-## Verification
-Run `node --test test.mjs` and `TENSORPASS_SITE_KEY=tpk_mock node --test test.mjs` in a POSIX shell. Tests use real HTTP and a simulated DOM. The mock key checks component configuration only. Browser rendering, SDK download and live provider answers require separate verification.
+## Live test results
+
+On 22 December 2026, both read-only MCP tools passed an end-to-end test in Microsoft Edge with TensorPass AI Connect, AI Wallet and OpenAI GPT-5.4. The chat showed each tool call as complete. Both answers matched the synthetic readings in Fleet Desk.
+
+| Question | MCP tool | Verified answer |
+| --- | --- | --- |
+| Which laptop has two alerts? Cite the snapshot ID, CPU and free disk percentages. | `fleet_alerts` | LT-01, snapshot S01, 92% CPU and 12% free disk. Both alerts were active. |
+| Use device_snapshot for LT-02. Report snapshot ID, CPU, free disk and any alerts. | `device_snapshot` | LT-02, snapshot S02, 34% CPU and 63% free disk. The laptop had no alerts. |
+
+To repeat the test, select GPT-5.4 for the local site in AI Wallet, open the chat and ask both questions. Check the completed tool names in the chat and compare each answer with **View MCP response** on the dashboard.
+
+## Automated tests
+
+All eight tests passed in both configurations. Run these commands in a POSIX shell.
+
+```sh
+node --test test.mjs
+TENSORPASS_SITE_KEY=tpk_mock node --test test.mjs
+```
+
+The automated tests use real HTTP and a simulated DOM. The mock key checks component configuration. The live test above separately verifies browser interaction and provider answers.
