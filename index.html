@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fleet desk</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f5;color:#142f34;font:16px/1.5 system-ui}main{width:min(880px,92%);margin:5vh auto}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{font: bold 13px monospace;letter-spacing:1px;color:#126657}h1{font-size:clamp(28px,5vw,44px);letter-spacing:-1.5px;margin:28px 0 4px}p{margin:5px 0 18px;color:#50646a}
+section{background:white;padding:22px;border-radius:16px;margin:18px 0;border:1px solid #dde5e3}
+button,select{font:inherit;border:1px solid #baccc8;border-radius:8px;background:white;color:inherit;padding:9px 14px;cursor:pointer}
+button:hover,button.active{background:#11574e;color:white}.row{border-top:1px solid #e4ebea;padding:16px 0}.row span{min-width:110px}
+strong{color:#a1421b;font-size:14px;min-width:150px}small{font:13px monospace;color:#51706c}meter{width:90px;display:block}summary{cursor:pointer}pre{overflow:auto;background:#eef4f2;padding:14px}
+aside{background:#12353b;border-radius:16px;padding:22px;color:white}aside p{color:#cfe7e4}h2{margin:0;font-size:20px}
+</style>
+<main><header>◈ FLEET DESK <span>SYNTHETIC DATA</span></header>
+<h1 id="headline" aria-live="polite">Checking devices…</h1>
+<p>22 Dec 2026, 09:00 UTC · Alert at 85% CPU or higher, or below 15% free disk.</p>
+<section><nav><button id="alerts">Show alerts</button><label>Inspect <select id="device" aria-label="Device"><option value="">Select laptop</option></select></label></nav>
+<p id="status"></p><div id="results"></div><details><summary>View MCP response</summary><pre></pre></details></section>
+<aside><h2>Ask AI Connect</h2><p>Try “Which laptop has two alerts? Cite its snapshot ID.”</p>
+<div id="chat">Local mode. Set a public site key to enable optional AI chat.</div></aside></main>
+<script>
+const el=id=>document.getElementById(id)
+let seq=0
+async function rpc(method,params={}){
+ const r=await fetch('/api/mcp',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:++seq,method,params})})
+ const msg=await r.json()
+ if(msg.error)throw Error(msg.error.message)
+ return msg.result
+}
+async function show(id){
+ const name=id?'device_snapshot':'fleet_alerts'
+ const ticket=seq+1
+ try{
+ const response=await rpc('tools/call',{name,arguments:id?{id}:{}})
+ if(ticket!==seq)return
+ const {data,totalDevices}=JSON.parse(response.content[0].text)
+ el('headline').textContent=id?id+' snapshot':data.length+' of '+totalDevices+' laptops need attention'
+ el('alerts').className=id?'':'active'
+ el('status').textContent='Local MCP / '+name
+ document.querySelector('pre').textContent=JSON.stringify(response,null,2)
+ el('results').replaceChildren()
+ for(const r of [data].flat()){
+ const row=document.createElement('div')
+ row.className='row'
+ for(const value of [r.id,'CPU '+r.cpu+'%','Free disk '+r.free+'%',r.alerts.join(' + ')||'Healthy',r.evidence]){
+ const item=document.createElement(['b','span','span','strong','small'][row.children.length])
+ item.textContent=value
+ if(item.tagName==='SPAN'){
+ const bar=document.createElement('meter')
+ bar.max=100;bar.value=parseInt(value.match(/\d+/)[0]);item.append(bar)
+ }
+ row.append(item)
+ }
+ el('results').append(row)
+ }
+ }catch{el('headline').textContent='Tool unavailable. Retry with Show alerts.'}
+}
+async function boot(){
+ const {tools}=await rpc('tools/list')
+ for(const id of tools.find(t=>t.name==='device_snapshot').inputSchema.properties.id.enum)el('device').add(new Option(id,id))
+ el('device').onchange=e=>show(e.target.value)
+ el('alerts').onclick=()=>{el('device').value='';show()}
+ await show()
+}
+boot().catch(()=>el('headline').textContent='Open this page through the local Node server.')
+const key='SITE_KEY_HERE'
+if(key){
+ const button=document.createElement('button')
+ button.textContent='Load AI Connect'
+ el('chat').replaceChildren(button)
+ button.onclick=()=>{
+ button.disabled=true
+ const script=document.createElement('script')
+ script.src='https://cdn.jsdelivr.net/npm/@tensorpass/aiconnect-elements@0.1/dist/aiconnect-elements.js'
+ script.dataset.siteKey=key
+ script.onerror=()=>{button.disabled=false;button.textContent='Retry SDK download'}
+ script.onload=()=>button.replaceWith('Use the chat popup. Your AI provider may receive prompts and tool results.')
+ const chat=document.createElement('aiconnect-chat')
+ chat.setAttribute('variant','popup')
+ chat.setAttribute('mcp','/api/mcp')
+ chat.setAttribute('system','Use fleet_alerts or device_snapshot for every fleet answer. Cite evidence IDs and percentages. All data is synthetic. Never claim a change or infer a trend.')
+ document.body.append(chat,script)
+ }
+}
+</script></html>
