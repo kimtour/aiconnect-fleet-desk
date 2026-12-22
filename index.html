@@ -72,7 +72,12 @@ if(key){
  const script=document.createElement('script')
  script.src='https://cdn.jsdelivr.net/npm/@tensorpass/aiconnect-elements@0.1/dist/aiconnect-elements.js'
  script.dataset.siteKey=key
- script.onerror=()=>{button.disabled=false;button.textContent='Retry SDK download'}
+ script.onerror=()=>{
+   chat.remove()
+   script.remove()
+   button.disabled=false
+   button.textContent='Retry SDK download'
+ }
  script.onload=()=>button.replaceWith('Use the chat popup. Your AI provider may receive prompts and tool results.')
  const chat=document.createElement('aiconnect-chat')
  chat.setAttribute('variant','popup')
